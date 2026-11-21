@@ -165,6 +165,7 @@ describe("branch subscriptions", () => {
           connect: Effect.void,
           disconnect: Effect.void,
           retryNow: Effect.void,
+          reprepare: Effect.void,
         });
         const environmentRegistry = EnvironmentRegistry.EnvironmentRegistry.of({
           followStream: (_environmentId, stream) =>
@@ -253,6 +254,7 @@ describe("cached VCS refs", () => {
         connect: Effect.void,
         disconnect: Effect.void,
         retryNow: Effect.void,
+        reprepare: Effect.void,
       } satisfies EnvironmentSupervisor.EnvironmentSupervisor["Service"]);
       const followStream: EnvironmentRegistry.EnvironmentRegistry["Service"]["followStream"] = (
         _environmentId,
@@ -404,6 +406,7 @@ describe("cached VCS refs", () => {
         connect: Effect.void,
         disconnect: Effect.void,
         retryNow: Effect.void,
+        reprepare: Effect.void,
       } satisfies EnvironmentSupervisor.EnvironmentSupervisor["Service"]);
       const run: EnvironmentRegistry.EnvironmentRegistry["Service"]["run"] = (
         _environmentId,
@@ -505,6 +508,7 @@ describe("cached VCS refs", () => {
         connect: Effect.void,
         disconnect: Effect.void,
         retryNow: Effect.void,
+        reprepare: Effect.void,
       } satisfies EnvironmentSupervisor.EnvironmentSupervisor["Service"]);
       const run: EnvironmentRegistry.EnvironmentRegistry["Service"]["run"] = (
         _environmentId,
@@ -591,6 +595,7 @@ describe("cached VCS refs", () => {
         connect: Effect.void,
         disconnect: Effect.void,
         retryNow: Effect.void,
+        reprepare: Effect.void,
       } satisfies EnvironmentSupervisor.EnvironmentSupervisor["Service"]);
       const refs = yield* Stream.unwrap(
         makeCachedVcsRefsChanges(
@@ -652,6 +657,7 @@ describe("cached VCS refs", () => {
         connect: Effect.void,
         disconnect: Effect.void,
         retryNow: Effect.void,
+        reprepare: Effect.void,
       } satisfies EnvironmentSupervisor.EnvironmentSupervisor["Service"]);
       const refs = yield* Stream.unwrap(
         makeCachedVcsRefsChanges({ cwd: "/repo", limit: 100 }).pipe(
@@ -680,6 +686,7 @@ describe("cached VCS refs", () => {
         connect: Effect.void,
         disconnect: Effect.void,
         retryNow: Effect.void,
+        reprepare: Effect.void,
       } satisfies EnvironmentSupervisor.EnvironmentSupervisor["Service"]);
       const refs = yield* Stream.unwrap(
         makeCachedVcsRefsChanges({ cwd: "/repo", limit: 100 }).pipe(
@@ -740,6 +747,7 @@ describe("cached VCS refs", () => {
         connect: Effect.void,
         disconnect: Effect.void,
         retryNow: Effect.void,
+        reprepare: Effect.void,
       } satisfies EnvironmentSupervisor.EnvironmentSupervisor["Service"]);
 
       const fiber = yield* Stream.unwrap(
@@ -789,6 +797,7 @@ describe("cached VCS refs", () => {
         connect: Effect.void,
         disconnect: Effect.void,
         retryNow: Effect.void,
+        reprepare: Effect.void,
       } satisfies EnvironmentSupervisor.EnvironmentSupervisor["Service"]);
       const refs = yield* Stream.unwrap(
         makeCachedVcsRefsChanges({ cwd: "/repo", limit: 100 }).pipe(
@@ -835,6 +844,7 @@ describe("cached VCS refs", () => {
         connect: Effect.void,
         disconnect: Effect.void,
         retryNow: Effect.void,
+        reprepare: Effect.void,
       } satisfies EnvironmentSupervisor.EnvironmentSupervisor["Service"]);
 
       const refs = yield* Stream.unwrap(

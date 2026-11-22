@@ -165,6 +165,7 @@ describe("branch subscriptions", () => {
           connect: Effect.void,
           disconnect: Effect.void,
           retryNow: Effect.void,
+          reprepare: Effect.void,
         });
         const environmentRegistry = EnvironmentRegistry.EnvironmentRegistry.of({
           followStream: (_environmentId, stream) =>
@@ -253,6 +254,7 @@ describe("cached VCS refs", () => {
         connect: Effect.void,
         disconnect: Effect.void,
         retryNow: Effect.void,
+        reprepare: Effect.void,
       } satisfies EnvironmentSupervisor.EnvironmentSupervisor["Service"]);
       const followStream: EnvironmentRegistry.EnvironmentRegistry["Service"]["followStream"] = (
         _environmentId,
@@ -384,13 +386,15 @@ describe("cached VCS refs", () => {
 
   it.effect("invalidates persisted refs when ref-affecting commands settle", () =>
     Effect.gen(function* () {
+      const refsDigest = yield* Ref.make("refs-a");
       const expectedError = new EnvironmentRpcUnavailableError({
         environmentId: TARGET.environmentId,
         message: "pull failed after fetching refs",
       });
       const client = {
         [WS_METHODS.vcsPull]: () => Effect.fail(expectedError),
-        [WS_METHODS.vcsRefreshStatus]: () => Effect.void,
+        [WS_METHODS.vcsRefreshStatus]: () =>
+          Ref.get(refsDigest).pipe(Effect.map((digest) => ({ refsDigest: digest }))),
         [WS_METHODS.gitPreparePullRequestThread]: () =>
           Effect.succeed({ branch: "feature/pr", worktreePath: null }),
       } as unknown as WsRpcProtocolClient;
@@ -402,6 +406,7 @@ describe("cached VCS refs", () => {
         connect: Effect.void,
         disconnect: Effect.void,
         retryNow: Effect.void,
+        reprepare: Effect.void,
       } satisfies EnvironmentSupervisor.EnvironmentSupervisor["Service"]);
       const run: EnvironmentRegistry.EnvironmentRegistry["Service"]["run"] = (
         _environmentId,
@@ -449,6 +454,26 @@ describe("cached VCS refs", () => {
       expect(yield* Ref.get(clears)).toBe(2);
       expect(registry.get(vcsRefsCacheStateAtom(TARGET)).revision).toBe(2);
 
+      const refreshStatus = atoms.refreshStatus.run(registry, {
+        environmentId: TARGET.environmentId,
+        input: { cwd: "/repo" },
+      });
+      yield* refreshStatus;
+      expect(yield* Ref.get(clears)).toBe(2);
+      expect(registry.get(vcsRefsCacheStateAtom(TARGET)).revision).toBe(2);
+
+      yield* Ref.set(refsDigest, "refs-b");
+      yield* refreshStatus;
+      expect(yield* Ref.get(clears)).toBe(3);
+      expect(registry.get(vcsRefsCacheStateAtom(TARGET)).revision).toBe(3);
+
+      yield* atoms.refreshLocalStatusForPicker.run(registry, {
+        environmentId: TARGET.environmentId,
+        input: { cwd: "/repo" },
+      });
+      expect(yield* Ref.get(clears)).toBe(3);
+      expect(registry.get(vcsRefsCacheStateAtom(TARGET)).revision).toBe(3);
+
       const prepareResult = yield* Effect.exit(
         createGitEnvironmentAtoms(runtime).preparePullRequestThread.run(registry, {
           environmentId: TARGET.environmentId,
@@ -457,8 +482,8 @@ describe("cached VCS refs", () => {
       );
 
       expect(Exit.isSuccess(prepareResult)).toBe(true);
-      expect(yield* Ref.get(clears)).toBe(3);
-      expect(registry.get(vcsRefsCacheStateAtom(TARGET)).revision).toBe(3);
+      expect(yield* Ref.get(clears)).toBe(4);
+      expect(registry.get(vcsRefsCacheStateAtom(TARGET)).revision).toBe(4);
     }),
   );
 
@@ -467,9 +492,11 @@ describe("cached VCS refs", () => {
       const refreshStarted = yield* Deferred.make<void>();
       const releaseRefresh = yield* Deferred.make<void>();
       const client = {
-        [WS_METHODS.vcsRefreshStatus]: () =>
+        [WS_METHODS.vcsRefreshStatus]: (input: { cwd: string; localOnly?: boolean }) =>
           Deferred.succeed(refreshStarted, undefined).pipe(
+            Effect.tap(() => Effect.sync(() => expect(input.localOnly).toBe(true))),
             Effect.andThen(Deferred.await(releaseRefresh)),
+            Effect.as({}),
           ),
         [WS_METHODS.vcsSwitchRef]: () => Effect.succeed({ refName: "feature" }),
       } as unknown as WsRpcProtocolClient;
@@ -481,6 +508,7 @@ describe("cached VCS refs", () => {
         connect: Effect.void,
         disconnect: Effect.void,
         retryNow: Effect.void,
+        reprepare: Effect.void,
       } satisfies EnvironmentSupervisor.EnvironmentSupervisor["Service"]);
       const run: EnvironmentRegistry.EnvironmentRegistry["Service"]["run"] = (
         _environmentId,
@@ -504,12 +532,7 @@ describe("cached VCS refs", () => {
       const target = { environmentId: TARGET.environmentId, input: { cwd: "/repo" } };
 
       const refresh = yield* Effect.forkChild(
-        Effect.exit(
-          atoms.refreshLocalStatusForPicker.run(registry, {
-            ...target,
-            input: { cwd: "/repo", localOnly: true },
-          }),
-        ),
+        Effect.exit(atoms.refreshLocalStatusForPicker.run(registry, target)),
         { startImmediately: true },
       );
       yield* Deferred.await(refreshStarted);
@@ -572,6 +595,7 @@ describe("cached VCS refs", () => {
         connect: Effect.void,
         disconnect: Effect.void,
         retryNow: Effect.void,
+        reprepare: Effect.void,
       } satisfies EnvironmentSupervisor.EnvironmentSupervisor["Service"]);
       const refs = yield* Stream.unwrap(
         makeCachedVcsRefsChanges(
@@ -633,6 +657,7 @@ describe("cached VCS refs", () => {
         connect: Effect.void,
         disconnect: Effect.void,
         retryNow: Effect.void,
+        reprepare: Effect.void,
       } satisfies EnvironmentSupervisor.EnvironmentSupervisor["Service"]);
       const refs = yield* Stream.unwrap(
         makeCachedVcsRefsChanges({ cwd: "/repo", limit: 100 }).pipe(
@@ -661,6 +686,7 @@ describe("cached VCS refs", () => {
         connect: Effect.void,
         disconnect: Effect.void,
         retryNow: Effect.void,
+        reprepare: Effect.void,
       } satisfies EnvironmentSupervisor.EnvironmentSupervisor["Service"]);
       const refs = yield* Stream.unwrap(
         makeCachedVcsRefsChanges({ cwd: "/repo", limit: 100 }).pipe(
@@ -721,6 +747,7 @@ describe("cached VCS refs", () => {
         connect: Effect.void,
         disconnect: Effect.void,
         retryNow: Effect.void,
+        reprepare: Effect.void,
       } satisfies EnvironmentSupervisor.EnvironmentSupervisor["Service"]);
 
       const fiber = yield* Stream.unwrap(
@@ -770,6 +797,7 @@ describe("cached VCS refs", () => {
         connect: Effect.void,
         disconnect: Effect.void,
         retryNow: Effect.void,
+        reprepare: Effect.void,
       } satisfies EnvironmentSupervisor.EnvironmentSupervisor["Service"]);
       const refs = yield* Stream.unwrap(
         makeCachedVcsRefsChanges({ cwd: "/repo", limit: 100 }).pipe(
@@ -816,6 +844,7 @@ describe("cached VCS refs", () => {
         connect: Effect.void,
         disconnect: Effect.void,
         retryNow: Effect.void,
+        reprepare: Effect.void,
       } satisfies EnvironmentSupervisor.EnvironmentSupervisor["Service"]);
 
       const refs = yield* Stream.unwrap(
